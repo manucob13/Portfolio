@@ -51,6 +51,17 @@ if st.button("Guardar nombres y grupos"):
         c.update({k: (x if k == "activo" else str(x or "").strip()) for k, x in fila.items()})
     guardar(db)
 
+with st.expander("Borrar componentes"):
+    nombres = {c["id"]: f"{c['nombre']} ({c['moneda']})" for c in comps}
+    fuera = st.multiselect("Componentes a borrar", list(nombres), format_func=nombres.get)
+    st.caption("Se borra también su historial, y cambian las gráficas del pasado. "
+               "Si solo quieres ocultarlo del reparto actual, desmarca «activo».")
+    seguro = st.checkbox("Confirmo que quiero borrarlos", key=f"ok{v}")
+    if st.button("Borrar", disabled=not (fuera and seguro)):
+        db["componentes"] = [c for c in comps if c["id"] not in fuera]
+        db["flujos"] = [f for f in db["flujos"] if f["id"] not in fuera]
+        guardar(db)
+
 st.subheader("Actualizar valores")
 i = st.selectbox("Componente", range(len(comps)),
                  format_func=lambda i: f"{comps[i]['nombre']} ({comps[i]['moneda']})")
