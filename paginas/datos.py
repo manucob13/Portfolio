@@ -151,26 +151,33 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
     if i % 4 == 0:
         fila = st.columns(4)
     with fila[i % 4]:
-        st.markdown(f'<div style="background:{color};color:#111;border-radius:14px;padding:12px 14px">'
-                    f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
-                    f'<div style="font-size:1.6rem;font-weight:800">{suma:,.0f}</div>'
-                    f'<div style="font-size:.8rem">{suma / total if total else 0:.0%} del total</div></div>',
-                    unsafe_allow_html=True)
+        with st.container(key=f"head_{i}"):
+            st.markdown(f'<div style="background:{color};color:#111;border-radius:14px;padding:12px 48px 12px 14px">'
+                        f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
+                        f'<div style="font-size:1.6rem;font-weight:800">{suma:,.0f}</div>'
+                        f'<div style="font-size:.8rem">{suma / total if total else 0:.0%} del total</div></div>',
+                        unsafe_allow_html=True)
+            if st.button("✏️", key=f"g_{i}", type="tertiary"):
+                if g:
+                    ficha_grupo(g)
+                else:  # columna automática: al guardar pasa a ser un grupo tuyo
+                    ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
+                                icono, color)
+        css.append(f".st-key-head_{i}{{position:relative}} .st-key-head_{i} .st-key-g_{i}"
+                   "{position:absolute;top:8px;right:8px;width:auto!important;z-index:2}"
+                   f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:36px;height:36px;padding:0}}")
         for c in lista:
             k = f"card_{c['id']}"
             css.append(f".st-key-{k} button{{justify-content:flex-start;text-align:left;border:0;"
-                       f"border-left:5px solid {color};background:{color}1f;border-radius:10px;padding:6px 12px}}")
+                       f"border-left:5px solid {color};background:{color}1f;border-radius:10px;padding:8px 40px 8px 12px;position:relative}}"
+                       f".st-key-{k} button::after{{content:'✏️';position:absolute;top:8px;right:10px;font-size:.9rem}}"
+                       f".st-key-{k} button strong{{display:block;text-align:left}}"
+                       f".st-key-{k} button p{{text-align:left}}")
             titulo = "".join("\\" + x if x in "*_[]$~`:" else x for x in c["nombre"])
             valor = ahora.get(c["id"])
             cifra = "Sin precio" if valor is None and c["valores"] else f"{valor or 0:,.0f}"
             if st.button(f"{titulo}\n\n**{cifra}**", key=k, width="stretch"):
                 ficha(c)
-        if st.button("✏️ Editar nombre del grupo", key=f"g_{i}", width="stretch"):
-            if g:
-                ficha_grupo(g)
-            else:  # columna automática: al guardar pasa a ser un grupo tuyo
-                ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
-                            icono, color)
 st.markdown(f"<style>{''.join(css)} [class*='st-key-card_'] button strong{{font-size:1.3rem}}</style>",
             unsafe_allow_html=True)
 
