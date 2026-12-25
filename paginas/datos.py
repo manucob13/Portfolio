@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from utils import storage
-from utils.calculo import valorar
+from utils.calculo import valorar, yahoo
 from utils.importar import importar
 
 def guardar(nuevo):
@@ -122,14 +122,36 @@ for tipo in dict.fromkeys(c["tipo"] for c in sueltos):
     icono, color = TIPOS.get(tipo, ("💼", "#E3B341"))
     columnas.append((icono, tipo, color, None, [c for c in sueltos if c["tipo"] == tipo]))
 
+SIMBOLOS = {"AUD": "$", "USD": "US$", "EUR": "€", "GBP": "£"}
+
+def dinero(x, moneda="AUD"):
+    return ("-" if x < -0.5 else "") + SIMBOLOS.get(moneda, moneda + " ") + f"{abs(x):,.0f}"
+
+def md(texto):  # evita que Markdown interprete símbolos como $
+    return "".join("\\" + x if x in "*_[]$~`:" else x for x in texto)
+
+def original(c, aud):
+    fx = yahoo(f"{c['moneda']}AUD=X", pd.Timestamp.today().normalize() - pd.Timedelta(days=14))
+    return "" if fx.empty else f" ({dinero(aud / fx.iloc[-1], c['moneda'])})"
+
 total = sum(vale(c) for c in comps)
-con_valor = [(n, col, sum(vale(c) for c in m)) for _, n, col, _, m in columnas]
-con_valor = [x for x in con_valor if x[2] > 0]
-rosco = go.Figure(go.Pie(labels=[x[0] for x in con_valor], values=[x[2] for x in con_valor], hole=0.72,
-                         marker_colors=[x[1] for x in con_valor], textinfo="percent"))
-rosco.update_layout(height=300, margin=dict(t=10, b=10, l=10, r=10), paper_bgcolor="rgba(0,0,0,0)",
-                    annotations=[dict(text=f"<b>{total:,.0f}</b><br>AUD", showarrow=False, font_size=24)])
-st.plotly_chart(rosco)
+resumen = sorted([(f"{ic} {n}", col, sum(vale(c) for c in m)) for ic, n, col, _, m in columnas],
+                 key=lambda x: -x[2])
+resumen = [x for x in resumen if x[2] > 0]
+izq, der = st.columns([2, 3], vertical_alignment="center")
+rosco = go.Figure(go.Pie(labels=[x[0] for x in resumen], values=[x[2] for x in resumen], hole=0.74,
+                         marker_colors=[x[1] for x in resumen], textinfo="none", sort=False))
+rosco.update_layout(height=280, showlegend=False, margin=dict(t=5, b=5, l=5, r=5),
+                    paper_bgcolor="rgba(0,0,0,0)", annotations=[dict(
+                        text=f"Patrimonio<br><b>{dinero(total)}</b>", showarrow=False, font_size=22)])
+izq.plotly_chart(rosco)
+der.markdown("".join(
+    f'<div style="margin:12px 0"><div style="display:flex;justify-content:space-between">'
+    f'<span>{escape(n)}</span><span><b>{dinero(x).replace("$", "&#36;")}</b> '
+    f'<span style="opacity:.6">{x / total:.0%}</span></span></div>'
+    f'<div style="background:#8883;border-radius:5px;height:10px">'
+    f'<div style="width:{x / total:.1%};background:{col};height:10px;border-radius:5px"></div></div></div>'
+    for n, col, x in resumen), unsafe_allow_html=True)
 
 a, b, d = st.columns([1, 1, 2])
 if a.button("➕ Componente", width="stretch"):
@@ -138,7 +160,6 @@ if b.button("🗂️ Nuevo grupo", width="stretch"):
     ficha_grupo()
 todo = d.toggle("Mostrar también lo que no tiene saldo")
 
-css = []
 visibles = []
 for col in columnas:
     lista = sorted([c for c in col[4] if todo or (c["activo"] and abs(ahora.get(c["id"], 0)) > 0.5)],
@@ -147,39 +168,45 @@ for col in columnas:
         visibles.append((*col[:4], lista, sum(vale(c) for c in col[4])))
 visibles.sort(key=lambda x: -x[5])
 
+css = []
+tres = st.columns(3)
+altura = [0, 0, 0]
 for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
-    if i % 4 == 0:
-        fila = st.columns(4)
-    with fila[i % 4]:
+    j = altura.index(min(altura))  # cada grupo va a la columna más corta
+    altura[j] += 2 + len(lista)
+    with tres[j], st.container(border=True, key=f"group_{i}"):
         with st.container(key=f"head_{i}"):
-            st.markdown(f'<div style="background:{color};color:#111;border-radius:14px;padding:12px 48px 12px 14px">'
-                        f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
-                        f'<div style="font-size:1.6rem;font-weight:800">{suma:,.0f}</div>'
-                        f'<div style="font-size:.8rem">{suma / total if total else 0:.0%} del total</div></div>',
-                        unsafe_allow_html=True)
+            st.markdown(
+                f'<div style="background:{color};color:#111;border-radius:10px;padding:10px 48px 10px 14px">'
+                f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
+                f'<div style="font-size:1.6rem;font-weight:800">{dinero(suma).replace("$", "&#36;")} '
+                f'<span style="font-size:.85rem;font-weight:500">{suma / total if total else 0:.0%}</span>'
+                f'</div></div>', unsafe_allow_html=True)
             if st.button("✏️", key=f"g_{i}", type="tertiary"):
                 if g:
                     ficha_grupo(g)
-                else:  # columna automática: al guardar pasa a ser un grupo tuyo
+                else:
                     ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
                                 icono, color)
         css.append(f".st-key-head_{i}{{position:relative}} .st-key-head_{i} .st-key-g_{i}"
-                   "{position:absolute;top:8px;right:8px;width:auto!important;z-index:2}"
-                   f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:36px;height:36px;padding:0}}")
+                   "{position:absolute;top:14px;right:10px;width:auto!important;z-index:2}"
+                   f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:34px;height:34px;padding:0}}")
         for c in lista:
             k = f"card_{c['id']}"
-            css.append(f".st-key-{k} button{{justify-content:flex-start;text-align:left;border:0;"
-                       f"border-left:5px solid {color};background:{color}1f;border-radius:10px;padding:8px 40px 8px 12px;position:relative}}"
-                       f".st-key-{k} button::after{{content:'✏️';position:absolute;top:8px;right:10px;font-size:.9rem}}"
-                       f".st-key-{k} button strong{{display:block;text-align:left}}"
-                       f".st-key-{k} button p{{text-align:left}}")
-            titulo = "".join("\\" + x if x in "*_[]$~`:" else x for x in c["nombre"])
+            r = f".st-key-{k} button"
+            css.append(f"{r}{{position:relative;border:0;border-left:4px solid {color};background:{color}1a;"
+                       f"border-radius:8px;padding:8px 36px 8px 12px}} {r} div,{r} span{{width:100%}}"
+                       f"{r} p{{display:flex;justify-content:space-between;align-items:center;gap:10px;"
+                       f"width:100%;text-align:left}} {r} strong{{white-space:nowrap;font-size:1.1rem}}"
+                       f"{r}::after{{content:'✏️';position:absolute;right:10px;font-size:.8rem}}")
             valor = ahora.get(c["id"])
-            cifra = "Sin precio" if valor is None and c["valores"] else f"{valor or 0:,.0f}"
-            if st.button(f"{titulo}\n\n**{cifra}**", key=k, width="stretch"):
+            nombre_c = c["nombre"]
+            if c["moneda"] != "AUD" and valor:
+                nombre_c += original(c, valor)
+            cifra = "Sin precio" if valor is None and c["valores"] else dinero(valor or 0)
+            if st.button(f"{md(nombre_c)} **{md(cifra)}**", key=k, width="stretch"):
                 ficha(c)
-st.markdown(f"<style>{''.join(css)} [class*='st-key-card_'] button strong{{font-size:1.3rem}}</style>",
-            unsafe_allow_html=True)
+st.markdown(f"<style>{''.join(css)}</style>", unsafe_allow_html=True)
 
 with st.expander("Historial y dividendos"):
     if comps:
