@@ -66,17 +66,17 @@ def ficha(c):
             guardar(db)
 
 @st.dialog("Grupo")
-def ficha_grupo(g=None):
+def ficha_grupo(g=None, sugerido="", ids=(), icono_s="👨‍👩‍👧", color_s=None):
     actual = g["nombre"] if g else ""
     nombres = {c["id"]: c["nombre"] for c in comps}
     with st.form("grupo"):
-        nombre = st.text_input("Nombre", actual).strip()
-        icono = st.text_input("Icono (un emoji)", g["icono"] if g else "👨‍👩‍👧")
+        nombre = st.text_input("Nombre", actual or sugerido).strip()
+        icono = st.text_input("Icono (un emoji)", g["icono"] if g else icono_s)
         colores = list(COLORES.values())
         color = st.selectbox("Color", list(COLORES),
-                             colores.index(g["color"]) if g and g["color"] in colores else 0)
+                             colores.index(g["color"] if g else color_s) if (g["color"] if g else color_s) in colores else 0)
         sel = st.multiselect("Componentes", list(nombres),
-                             [c["id"] for c in comps if g and c["grupo"] == actual], format_func=nombres.get)
+                             [c["id"] for c in comps if g and c["grupo"] == actual] if g else list(ids), format_func=nombres.get)
         if st.form_submit_button("Guardar grupo", type="primary"):
             if not nombre or (nombre != actual and nombre in [o["nombre"] for o in grupos]):
                 st.error("Escribe un nombre que no exista.")
@@ -165,8 +165,12 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
             cifra = "Sin precio" if valor is None and c["valores"] else f"{valor or 0:,.0f}"
             if st.button(f"{titulo}\n\n**{cifra}**", key=k, width="stretch"):
                 ficha(c)
-        if g and st.button("Editar grupo", key=f"g_{i}", type="tertiary"):
-            ficha_grupo(g)
+        if st.button("✏️ Editar nombre del grupo", key=f"g_{i}", width="stretch"):
+            if g:
+                ficha_grupo(g)
+            else:  # columna automática: al guardar pasa a ser un grupo tuyo
+                ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
+                            icono, color)
 st.markdown(f"<style>{''.join(css)} [class*='st-key-card_'] button strong{{font-size:1.3rem}}</style>",
             unsafe_allow_html=True)
 
