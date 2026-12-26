@@ -46,7 +46,7 @@ st.html('<div style="text-align:center;padding:10px 28px;border-radius:14px;colo
         'Portfolio Global <span style="color:#F2C14E">KAyMA</span></div>'
         '<div style="width:60px;height:3px;background:#F2C14E;border-radius:2px;margin:6px auto"></div>'
         f'<div style="font-size:.7rem;opacity:.75;text-align:right;margin-right:-16px;margin-bottom:-4px">{fecha_mod}</div></div>')
-st.html('<style>[class*="st-key-caja_"]{background:#8881;border-radius:18px;padding:18px;'
+st.html('<style>[class*="st-key-caja_"]{background:#8881;border-radius:14px;padding:12px;'
         'box-shadow:0 2px 10px #0002}</style>')
 elegidos = st.pills("Grupos (sin elegir se muestran todos)", sorted(meta), selection_mode="multi",
                     format_func=lambda n: f"{meta[n][0]} {n}")
@@ -125,7 +125,7 @@ with st.container(border=True, key="caja_1"):
         serie_total = semanal.sum(axis=1)
         fig.add_scatter(x=serie_total.index, y=serie_total.where(serie_total > 0), name="Total",
                         line=dict(color="#4C9BE8", width=3), fill=None if log else "tozeroy")
-    fig.update_layout(height=320, hovermode="x unified", margin=dict(t=10, b=10),
+    fig.update_layout(height=290, hovermode="x unified", margin=dict(t=10, b=10),
                       legend=dict(orientation="h", y=1.1))
     fig.update_yaxes(type="log" if log else "linear", tickprefix="$", tickformat=",.0f", hoverformat=",.0f")
     st.plotly_chart(fig)
@@ -145,13 +145,13 @@ if vivos:
                              marker_colors=[colores[n] for n in orden], hole=0.6, sort=False,
                              texttemplate="%{percent:.0%}", textposition="outside",
                              hovertemplate="%{label}: $%{value:,.0f}<extra></extra>"))
-    queso.update_layout(height=300, margin=dict(t=30, b=10), legend=dict(orientation="h", font_size=15))
+    queso.update_layout(height=260, margin=dict(t=30, b=10), legend=dict(orientation="h", font_size=15))
     a.plotly_chart(queso)
 b.subheader("Cierre de cada año")
 cierre = total.resample("YE").last()
 barras = go.Figure(go.Bar(x=cierre.index.year.astype(str), y=cierre.values, marker_color="#4C9BE8",
                           text=[f"${x / 1000:,.0f}k" for x in cierre], textposition="outside"))
-barras.update_layout(height=300, margin=dict(t=25, b=5))
+barras.update_layout(height=260, margin=dict(t=25, b=5))
 barras.update_yaxes(tickprefix="$", tickformat=",.0f")
 b.plotly_chart(barras)
 
@@ -191,7 +191,7 @@ if vivos:
             y=[f"{icono(comps[i]['nombre'], meta[grupo[i]][0])} {comps[i]['nombre']}" for i in de_menor],
             marker_color=[colores[grupo[i]] for i in de_menor], text=[dinero(valores[i]) for i in de_menor],
             textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{text}<extra></extra>"))
-        rank.update_layout(height=40 + 30 * len(de_menor), margin=dict(t=5, b=5, r=90))
+        rank.update_layout(height=30 + 27 * len(de_menor), margin=dict(t=5, b=5, r=90))
         rank.update_xaxes(visible=False)
         rank.update_yaxes(tickfont_size=15)
         st.plotly_chart(rank)
@@ -204,7 +204,7 @@ if vivos:
     a.subheader("Exposición por divisa")
     queso = px.pie(names=divisa.index, values=divisa.values, hole=0.6)
     queso.update_traces(textinfo="label+percent", hovertemplate="%{label}: $%{value:,.0f}<extra></extra>")
-    queso.update_layout(height=360, showlegend=False, margin=dict(t=10, b=10))
+    queso.update_layout(height=300, showlegend=False, margin=dict(t=10, b=10))
     a.plotly_chart(queso)
 
 dias = {"30 días": 30, "3 meses": 91, "6 meses": 182, "12 meses": 365}
@@ -226,7 +226,7 @@ if len(previo):
             insidetextfont=dict(color="#FFFFFF", size=15), outsidetextfont=dict(size=14),
             textangle=0, constraintext="none",
             hovertemplate="%{y}: %{text}<extra></extra>"))
-        mov.update_layout(height=320, margin=dict(t=5, b=5))
+        mov.update_layout(height=290, margin=dict(t=5, b=5))
         mov.update_xaxes(tickprefix="$", tickformat=",.0f")
         b.plotly_chart(mov)
     b.caption("En AUD. Incluye aportaciones, traspasos y tipo de cambio.")
