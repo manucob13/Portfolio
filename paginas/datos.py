@@ -323,7 +323,7 @@ with st.container(border=True, key="caja_datos"):
         with tres[j], st.container(border=True, key=f"group_{i}"):
             with st.container(key=f"head_{i}"):
                 st.markdown(
-                    f'<div style="background:{color};color:#111;border-radius:10px;padding:10px 48px 10px 14px">'
+                    f'<div style="background:{color};color:#111;border-radius:10px;padding:10px 30px 10px 14px">'
                     f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
                     f'<div style="font-size:1.6rem;font-weight:800">{dinero(suma).replace("$", "&#36;")} '
                     f'<span style="font-size:.85rem;font-weight:500">{suma / total if total else 0:.0%}</span>'
@@ -334,9 +334,13 @@ with st.container(border=True, key="caja_datos"):
                     else:
                         ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
                                     icono, color)
+            # Lápiz del grupo: pequeño, sin círculo y en tono oscuro sobre el color de la tarjeta
             css.append(f".st-key-head_{i}{{position:relative}} .st-key-head_{i} .st-key-g_{i}"
-                       "{position:absolute;top:14px;right:10px;width:auto!important;z-index:2}"
-                       f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:34px;height:34px;padding:0}}")
+                       "{position:absolute;top:8px;right:8px;width:auto!important;z-index:2}"
+                       f".st-key-g_{i} button{{background:transparent!important;border:0;box-shadow:none;"
+                       "width:22px;height:22px;min-height:0;padding:0}"
+                       f".st-key-g_{i} button p{{font-size:.75rem;filter:brightness(0);opacity:.4}}"
+                       f".st-key-g_{i} button:hover p{{opacity:.9}}")
             for c in lista:
                 k = f"card_{c['id']}"
                 r = f".st-key-{k} button"
