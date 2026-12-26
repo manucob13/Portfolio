@@ -125,6 +125,39 @@ def actualizar_ibkr(c, secciones):
         del st.session_state[clave]
         guardar(db)
 
+def actualizar_yahoo(c):
+    clave = f"yahoo_{c['id']}"
+    sugerido = next((t for t in ["ASX", "VHY"] if t in c["nombre"].upper()), "")
+    ticker = st.text_input("Ticker de la bolsa ASX", c["ticker"] or (sugerido and sugerido + ".AX")).strip().upper()
+    if ticker and "." not in ticker:
+        ticker += ".AX"
+    unidades = st.number_input("Número de unidades", min_value=0.0, value=c.get("unidades"), format="%.4f")
+    if st.button("📥 Bajar precio de Yahoo"):
+        st.session_state.pop(clave, None)
+        if not ticker.endswith(".AX") or not unidades:
+            st.error("Pon un ticker de la ASX y las unidades.")
+        else:
+            precios = yahoo(ticker, pd.Timestamp.today().normalize() - pd.Timedelta(days=14))
+            if precios.empty:
+                st.error(f"Yahoo no devuelve precio para {ticker} ahora mismo.")
+            else:
+                st.session_state[clave] = (ticker, float(precios.iloc[-1]), precios.index[-1])
+    if clave not in st.session_state or st.session_state[clave][0] != ticker or not unidades:
+        return
+    _, precio, dia = st.session_state[clave]
+    total = round(unidades * precio, 2)
+    antes, nuevo = st.columns(2)
+    if c["valores"]:
+        antes.metric(f"En la tarjeta ({c['moneda']})", f"{c['valores'][max(c['valores'])]:,.2f}")
+    nuevo.metric("Con Yahoo (AUD)", f"{total:,.2f}")
+    st.caption(f"{unidades:g} unidades × ${precio:,.3f}, precio del {dia.strftime('%d/%m/%Y')}")
+    if st.button("Guardar este valor", type="primary", key=f"gy{c['id']}") and pasar_a_importe(c, "AUD"):
+        c["valores"][date.today().isoformat()] = total
+        c.update(ticker=ticker, unidades=unidades,
+                 origen=f"{unidades:g} u. × ${precio:,.2f} del {dia.strftime('%d/%m')}")
+        del st.session_state[clave]
+        guardar(db)
+
 @st.dialog("Componente")
 def ficha(c):
     st.markdown(f"### {escape(c['nombre'])}")
@@ -141,6 +174,9 @@ def ficha(c):
         if secciones and c["clase"] == "saldo":
             actualizar_ibkr(c, secciones)
             st.markdown("**O escríbelo a mano**")
+        elif c["clase"] == "saldo" and c["moneda"] == "AUD" and (c["tipo"] == "Acciones y fondos" or c["ticker"]):
+            actualizar_yahoo(c)
+            st.markdown("**O escribe el importe a mano**")
         manual = c["clase"] == "saldo" or st.radio(
             "Cómo lo actualizas", ["Unidades", "Importe a mano"], horizontal=True) == "Importe a mano"
         if manual and c["clase"] == "valor":
