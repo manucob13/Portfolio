@@ -9,7 +9,7 @@ if not check_password():
 # Ya dentro: sin barra lateral y con todo más compacto
 st.markdown("""<style>
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"] {display:none}
-.block-container {padding:3rem 1rem 1rem !important; max-width:100% !important}
+.block-container {padding:3rem 4% 1rem !important; max-width:100% !important}
 [class*="st-key-group_"] {padding:.6rem}
 [data-testid="stVerticalBlock"] {gap:.45rem}
 h1 {font-size:1.6rem !important; padding:0 !important}
