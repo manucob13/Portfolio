@@ -46,7 +46,7 @@ ids = [i for i in tabla.columns if not elegidos or grupo[i] in elegidos]
 tabla = tabla[ids].copy()
 
 # Saldos anotados tarde (o tras un hueco a cero): se estiman hacia atrás solo en las gráficas
-with st.expander("Corrección de saltos"):
+with st.popover("⚙️ Corrección de saltos"):
     corregir = st.toggle("Corregir saldos anotados tarde", value=True)
     inicio = pd.Timestamp(st.date_input("Suponer que ese dinero existía desde", datetime(2025, 10, 1)))
     estimados = []
@@ -71,7 +71,7 @@ def chip(etiqueta, antes):
         return ""
     d = hoy - antes
     color = "#3CB98B" if d >= 0 else "#E5636B"
-    return (f'<span style="background:{color}26;color:{color};border-radius:20px;padding:6px 14px;font-weight:600">'
+    return (f'<span style="background:{color}26;color:{color};border-radius:20px;padding:3px 10px;font-weight:600;font-size:.85rem">'
             f'{etiqueta}: {"+" if d >= 0 else ""}{dinero(d)} ({d / antes:+.1%})</span>')
 
 def en(fecha):
@@ -79,8 +79,8 @@ def en(fecha):
     return previo.iloc[-1] if len(previo) else 0
 
 fin = total.index[-1]
-st.html(f'<div style="border-radius:18px;padding:24px;background:linear-gradient(120deg,#4C9BE833,#3CB98B33)">'
-        f'<div>Patrimonio total (AUD)</div><div style="font-size:3.4rem;font-weight:800">{dinero(hoy)}</div>'
+st.html(f'<div style="border-radius:14px;padding:12px 18px;background:linear-gradient(120deg,#4C9BE833,#3CB98B33)">'
+        f'<div>Patrimonio total (AUD)</div><div style="font-size:2.2rem;font-weight:800">{dinero(hoy)}</div>'
         f'<div style="display:flex;gap:10px;flex-wrap:wrap">{chip("30 días", en(fin - pd.Timedelta(days=30)))}'
         f'{chip("Este año", en(pd.Timestamp(fin.year - 1, 12, 31)))}'
         f'{chip("12 meses", en(fin - pd.DateOffset(years=1)))}</div></div>')
@@ -116,7 +116,7 @@ else:
     serie_total = semanal.sum(axis=1)
     fig.add_scatter(x=serie_total.index, y=serie_total.where(serie_total > 0), name="Total",
                     line=dict(color="#4C9BE8", width=3), fill=None if log else "tozeroy")
-fig.update_layout(height=460, hovermode="x unified", margin=dict(t=10, b=10),
+fig.update_layout(height=320, hovermode="x unified", margin=dict(t=10, b=10),
                   legend=dict(orientation="h", y=1.1))
 fig.update_yaxes(type="log" if log else "linear", tickprefix="$", tickformat=",.0f", hoverformat=",.0f")
 st.plotly_chart(fig)
@@ -135,13 +135,13 @@ if vivos:
                              marker_colors=[colores[n] for n in orden], hole=0.6, sort=False,
                              texttemplate="%{percent:.0%}", textposition="outside",
                              hovertemplate="%{label}: $%{value:,.0f}<extra></extra>"))
-    queso.update_layout(height=440, margin=dict(t=30, b=10), legend=dict(orientation="h", font_size=15))
+    queso.update_layout(height=300, margin=dict(t=30, b=10), legend=dict(orientation="h", font_size=15))
     a.plotly_chart(queso)
 b.subheader("Cierre de cada año")
 cierre = total.resample("YE").last()
 barras = go.Figure(go.Bar(x=cierre.index.year.astype(str), y=cierre.values, marker_color="#4C9BE8",
                           text=[f"${x / 1000:,.0f}k" for x in cierre], textposition="outside"))
-barras.update_layout(height=440, margin=dict(t=25, b=5))
+barras.update_layout(height=300, margin=dict(t=25, b=5))
 barras.update_yaxes(tickprefix="$", tickformat=",.0f")
 b.plotly_chart(barras)
 
@@ -161,12 +161,12 @@ for fecha, valor in cierre.items():
         previo = valor - d
         texto = ("+" if d >= 0 else "") + dinero(d) + (f" ({d / previo:+.0%})" if previo > 0 else "")
         ancho = abs(d) / tope * 100
-    filas = (f'<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px">'
+    filas = (f'<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:12px">'
              f'<b>{anio}</b><span><b style="color:{color}">{texto}</b>'
              f'<span style="opacity:.6;margin-left:14px">cierre {dinero(valor)}</span></span></div>'
-             f'<div style="background:#8882;border-radius:8px;height:22px;margin-top:4px">'
+             f'<div style="background:#8882;border-radius:6px;height:12px;margin-top:2px">'
              f'<div style="width:{ancho:.1f}%;min-width:{4 if ancho else 0}px;background:{color};'
-             f'height:22px;border-radius:8px"></div></div></div>') + filas
+             f'height:12px;border-radius:6px"></div></div></div>') + filas
 st.html(filas)
 st.caption("Incluye aportaciones y, si la corrección de saltos está activa, saldos estimados.")
 
@@ -179,7 +179,7 @@ if vivos:
         y=[f"{icono(comps[i]['nombre'], meta[grupo[i]][0])} {comps[i]['nombre']}" for i in de_menor],
         marker_color=[colores[grupo[i]] for i in de_menor], text=[dinero(valores[i]) for i in de_menor],
         textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{text}<extra></extra>"))
-    rank.update_layout(height=80 + 42 * len(de_menor), margin=dict(t=5, b=5, r=90))
+    rank.update_layout(height=40 + 30 * len(de_menor), margin=dict(t=5, b=5, r=90))
     rank.update_xaxes(visible=False)
     rank.update_yaxes(tickfont_size=15)
     st.plotly_chart(rank)
