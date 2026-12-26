@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 from utils import storage
-from utils.calculo import valorar, yahoo
+from utils.calculo import valorar, yahoo, serie, diario
 from utils.importar import importar
 
 SIDNEY = ZoneInfo("Australia/Sydney")
@@ -64,6 +64,37 @@ ahora = tabla.iloc[-1].dropna().to_dict() if not tabla.empty else {}
 def vale(c):
     return max(ahora.get(c["id"], 0), 0) if c["activo"] else 0
 
+def cambio_aud(moneda, dias):
+    """AUD que vale una unidad de la moneda en cada día."""
+    if moneda == "AUD":
+        return pd.Series(1.0, index=dias)
+    t = yahoo(f"{moneda}AUD=X", dias[0] - pd.Timedelta(days=14))
+    return diario(t, dias).bfill()
+
+def pasar_a_importe(c, divisa):
+    """Convierte el historial a importes en la divisa elegida."""
+    if c["clase"] == "saldo" and divisa == c["moneda"]:
+        return True
+    if c["valores"]:
+        dias = pd.date_range(min(c["valores"]), pd.Timestamp.today().normalize())
+        importes = diario(serie(c["valores"]), dias)
+        if c["clase"] == "valor":
+            precios = serie(c["precios"])
+            if c["ticker"]:
+                precios = yahoo(c["ticker"], dias[0]).combine_first(precios)
+            importes = importes * diario(precios, dias)
+        factor = cambio_aud(c["moneda"], dias) / cambio_aud(divisa, dias)
+        if factor.isna().all():
+            st.error("No hay tipo de cambio ahora mismo. Inténtalo más tarde.")
+            return False
+        semanal = (importes * factor).dropna().resample("W").last().dropna()
+        c["valores"] = {min(f, dias[-1]).date().isoformat(): round(float(x), 2) for f, x in semanal.items()}
+        for f in db["flujos"]:
+            if f["id"] == c["id"]:
+                f["importe"] = round(f["importe"] * float(factor.iloc[-1]), 2)
+    c.update(clase="saldo", moneda=divisa, ticker="", precios={})
+    return True
+
 @st.dialog("Componente")
 def ficha(c):
     st.markdown(f"### {escape(c['nombre'])}")
@@ -75,17 +106,29 @@ def ficha(c):
     if notas:
         st.caption(". ".join(notas) + ".")
     valor, datos, borrar = st.tabs(["💰 Actualizar valor", "✏️ Editar", "🗑️ Borrar"])
-    with valor, st.form("valor"):
-        fecha = st.date_input("Fecha", date.today())
-        que = f"Saldo ({c['moneda']})" if c["clase"] == "saldo" else "Unidades totales que tienes"
-        ultimo = c["valores"][max(c["valores"])] if c["valores"] else 0.0
-        n = st.number_input(que, value=float(ultimo), format="%.4f")
-        if st.form_submit_button("Guardar valor", type="primary"):
-            c["valores"][fecha.isoformat()] = n
-            guardar(db)
+    with valor:
+        manual = c["clase"] == "saldo" or st.radio(
+            "Cómo lo actualizas", ["Unidades", "Importe a mano"], horizontal=True) == "Importe a mano"
+        if manual and c["clase"] == "valor":
+            st.caption("Al guardar, deja de usar unidades y precios de Yahoo. El historial se conserva como importe.")
+        with st.form("valor"):
+            fecha = st.date_input("Fecha", date.today())
+            if manual:
+                divisas = ["AUD", "USD", "EUR", "GBP"]
+                divisa = st.selectbox("Divisa", divisas, divisas.index(c["moneda"]) if c["moneda"] in divisas else 0)
+                n = st.number_input("Importe en la divisa elegida", value=None, format="%.2f",
+                                    placeholder="Escribe el importe")
+            else:
+                n = st.number_input("Unidades totales que tienes", value=None, format="%.4f")
+            if st.form_submit_button("Guardar valor", type="primary"):
+                if n is None:
+                    st.error("Escribe una cifra.")
+                elif not manual or pasar_a_importe(c, divisa):
+                    c["valores"][fecha.isoformat()] = n
+                    guardar(db)
     with datos, st.form("datos"):
         campos = {x: st.text_input(x.capitalize(), c[x])
-                  for x in ["nombre", "persona", "tipo", "moneda", "ticker"]}
+                  for x in ["nombre", "persona", "tipo", "ticker"]}
         opciones = [""] + [g["nombre"] for g in grupos]
         campos["grupo"] = st.selectbox("Grupo", opciones, opciones.index(c["grupo"]),
                                        format_func=lambda x: x or "Sin grupo")
@@ -166,6 +209,8 @@ def md(texto):  # evita que Markdown interprete símbolos como $
     return "".join("\\" + x if x in "*_[]$~`:" else x for x in texto)
 
 def original(c, aud):
+    if c["clase"] == "saldo":
+        return f" ({dinero(c['valores'][max(c['valores'])], c['moneda'])})"
     fx = yahoo(f"{c['moneda']}AUD=X", pd.Timestamp.today().normalize() - pd.Timedelta(days=14))
     return "" if fx.empty else f" ({dinero(aud / fx.iloc[-1], c['moneda'])})"
 
