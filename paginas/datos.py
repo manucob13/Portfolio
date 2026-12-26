@@ -225,27 +225,6 @@ def original(c, aud):
     return "" if fx.empty else f" ({dinero(aud / fx.iloc[-1], c['moneda'])})"
 
 total = sum(vale(c) for c in comps)
-resumen = sorted([(f"{ic} {n}", col, sum(vale(c) for c in m)) for ic, n, col, _, m in columnas],
-                 key=lambda x: -x[2])
-resumen = [x for x in resumen if x[2] > 0]
-cuando = db.get("modificado") or ultimo_commit(v)
-if cuando:
-    st.info(f"Última modificación: {fecha_hora(cuando)} (hora de Sídney)", icon="🕒")
-izq, der = st.columns([2, 3], vertical_alignment="center")
-rosco = go.Figure(go.Pie(labels=[x[0] for x in resumen], values=[x[2] for x in resumen], hole=0.74,
-                         marker_colors=[x[1] for x in resumen], textinfo="none", sort=False))
-rosco.update_layout(height=280, showlegend=False, margin=dict(t=5, b=5, l=5, r=5),
-                    paper_bgcolor="rgba(0,0,0,0)", annotations=[dict(
-                        text=f"Patrimonio<br><b>{dinero(total)}</b>", showarrow=False, font_size=22)])
-izq.plotly_chart(rosco)
-der.markdown("".join(
-    f'<div style="margin:12px 0"><div style="display:flex;justify-content:space-between">'
-    f'<span>{escape(n)}</span><span><b>{dinero(x).replace("$", "&#36;")}</b> '
-    f'<span style="opacity:.6">{x / total:.0%}</span></span></div>'
-    f'<div style="background:#8883;border-radius:5px;height:10px">'
-    f'<div style="width:{x / total:.1%};background:{col};height:10px;border-radius:5px"></div></div></div>'
-    for n, col, x in resumen), unsafe_allow_html=True)
-
 a, b, d = st.columns([1, 1, 2])
 if a.button("➕ Componente", width="stretch"):
     nuevo_componente()

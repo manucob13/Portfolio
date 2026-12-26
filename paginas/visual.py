@@ -43,7 +43,25 @@ if db.get("modificado"):
 elegidos = st.pills("Grupos (sin elegir se muestran todos)", sorted(meta), selection_mode="multi",
                     format_func=lambda n: f"{meta[n][0]} {n}")
 ids = [i for i in tabla.columns if not elegidos or grupo[i] in elegidos]
-tabla = tabla[ids]
+tabla = tabla[ids].copy()
+
+# Saldos anotados tarde (o tras un hueco a cero): se estiman hacia atrás solo en las gráficas
+with st.expander("Corrección de saltos"):
+    corregir = st.toggle("Corregir saldos anotados tarde", value=True)
+    inicio = pd.Timestamp(st.date_input("Suponer que ese dinero existía desde", datetime(2025, 10, 1)))
+    estimados = []
+    if corregir:
+        actual = tabla.iloc[-1].sum()
+        for i in ids:
+            if comps[i]["clase"] != "saldo":
+                continue
+            con = tabla[i].fillna(0) > 0.5
+            altas = tabla.index[con & ~con.shift(1, fill_value=False)]
+            if len(altas) and altas[-1] > inicio and tabla.at[altas[-1], i] > 0.02 * actual:
+                hueco = (tabla.index >= inicio) & (tabla.index < altas[-1]) & ~con.values
+                tabla.loc[hueco, i] = tabla.at[altas[-1], i]
+                estimados.append(comps[i]["nombre"])
+    st.caption("Estimados: " + (", ".join(estimados) or "ninguno") + ". Tus datos guardados no cambian.")
 total = tabla.sum(axis=1)
 hoy = total.iloc[-1]
 
@@ -71,12 +89,23 @@ st.caption("Los cambios incluyen aportaciones y saldos nuevos, no solo rentabili
 # Evolución
 st.subheader("Evolución del patrimonio")
 a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
-anios = sorted(set(total[total != 0].index.year)) or [fin.year]
-desde, hasta = a.select_slider("Años", anios, (anios[0], anios[-1])) if len(anios) > 1 else (anios[0], anios[0])
+periodo = a.segmented_control("Periodo", ["1 año", "Año en curso", "3 años", "Todo", "Elegir años"],
+                              default="1 año") or "1 año"
 modo = b.segmented_control("Vista", ["Total", "Por grupo"], default="Total")
 log = c.toggle("Escala log")
 semanal = tabla.resample("W").last()
-semanal = semanal[(semanal.index.year >= desde) & (semanal.index.year <= hasta)]
+semanal.index = semanal.index.where(semanal.index <= fin, fin)
+if periodo == "1 año":
+    semanal = semanal[semanal.index >= fin - pd.DateOffset(years=1)]
+elif periodo == "Año en curso":
+    semanal = semanal[semanal.index.year == fin.year]
+elif periodo == "3 años":
+    semanal = semanal[semanal.index >= fin - pd.DateOffset(years=3)]
+elif periodo == "Elegir años":
+    anios = sorted(set(total[total != 0].index.year)) or [fin.year]
+    if len(anios) > 1:
+        desde, hasta = st.select_slider("Años", anios, (anios[-2], anios[-1]))
+        semanal = semanal[(semanal.index.year >= desde) & (semanal.index.year <= hasta)]
 fig = go.Figure()
 if modo == "Por grupo":
     por = semanal.T.groupby(pd.Series(grupo)[ids]).sum().T
@@ -99,17 +128,15 @@ suma = {}
 for i in vivos:
     suma[grupo[i]] = suma.get(grupo[i], 0) + valores[i]
 a, b = st.columns(2)
-a.subheader("Dónde está el dinero")
+a.subheader("Por grupo")
 if vivos:
-    sol = go.Figure(go.Sunburst(
-        ids=[f"g:{n}" for n in suma] + vivos,
-        labels=[f"{meta[n][0]} {n}" for n in suma] + [comps[i]["nombre"] for i in vivos],
-        parents=[""] * len(suma) + [f"g:{grupo[i]}" for i in vivos],
-        values=list(suma.values()) + [valores[i] for i in vivos], branchvalues="total",
-        marker_colors=[colores[n] for n in suma] + [colores[grupo[i]] for i in vivos],
-        texttemplate="%{label}<br>%{percentRoot:.0%}", hovertemplate="%{label}<br>$%{value:,.0f}<extra></extra>"))
-    sol.update_layout(height=440, margin=dict(t=5, b=5, l=5, r=5))
-    a.plotly_chart(sol)
+    orden = sorted(suma, key=suma.get, reverse=True)
+    queso = go.Figure(go.Pie(labels=[f"{meta[n][0]} {n}" for n in orden], values=[suma[n] for n in orden],
+                             marker_colors=[colores[n] for n in orden], hole=0.6, sort=False,
+                             texttemplate="%{percent:.0%}", textposition="outside",
+                             hovertemplate="%{label}: $%{value:,.0f}<extra></extra>"))
+    queso.update_layout(height=440, margin=dict(t=30, b=10), legend=dict(orientation="h", font_size=15))
+    a.plotly_chart(queso)
 b.subheader("Cierre de cada año")
 cierre = total.resample("YE").last()
 barras = go.Figure(go.Bar(x=cierre.index.year.astype(str), y=cierre.values, marker_color="#4C9BE8",
@@ -118,31 +145,19 @@ barras.update_layout(height=440, margin=dict(t=25, b=5))
 barras.update_yaxes(tickprefix="$", tickformat=",.0f")
 b.plotly_chart(barras)
 
-# Tarjetas por grupo, con la tendencia de 12 meses
-def linea(s, color):
-    s = s.fillna(0).resample("W").last().tail(52)
-    if len(s) < 2:
-        return ""
-    bajo, rango = s.min(), (s.max() - s.min()) or 1
-    puntos = " ".join(f"{k * 200 / (len(s) - 1):.0f},{36 - (x - bajo) / rango * 32:.0f}" for k, x in enumerate(s))
-    return (f'<svg viewBox="0 0 200 40" width="100%" height="40" preserveAspectRatio="none">'
-            f'<polyline points="{puntos}" fill="none" stroke="{color}" stroke-width="2"/></svg>')
-
-total_vivo = sum(suma.values()) or 1
-for n in sorted(suma, key=suma.get, reverse=True):
-    ic, color = meta[n]
-    tarjetas = "".join(
-        f'<div style="border:1px solid {color}66;border-radius:14px;padding:14px;background:{color}14">'
-        f'<div style="font-size:1.8rem">{icono(comps[i]["nombre"], ic)}</div>'
-        f'<div style="opacity:.75">{escape(comps[i]["nombre"])}</div>'
-        f'<div style="font-size:1.5rem;font-weight:800">{dinero(valores[i])}</div>'
-        f'<div style="font-size:.75rem;opacity:.6">{valores[i] / total_vivo:.1%} del total</div>'
-        f'{linea(tabla[i], color)}</div>'
-        for i in sorted([i for i in vivos if grupo[i] == n], key=lambda i: -valores[i]))
-    st.html(f'<h3 style="border-bottom:4px solid {color};padding-bottom:6px">{ic} {escape(n)}'
-            f'<span style="float:right">{dinero(suma[n])}</span></h3>'
-            f'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px">'
-            f'{tarjetas}</div>')
+# Ranking de componentes
+if vivos:
+    st.subheader("Cada componente")
+    de_menor = sorted(vivos, key=lambda i: valores[i])
+    rank = go.Figure(go.Bar(
+        orientation="h", x=[valores[i] for i in de_menor],
+        y=[f"{icono(comps[i]['nombre'], meta[grupo[i]][0])} {comps[i]['nombre']}" for i in de_menor],
+        marker_color=[colores[grupo[i]] for i in de_menor], text=[dinero(valores[i]) for i in de_menor],
+        textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{text}<extra></extra>"))
+    rank.update_layout(height=80 + 42 * len(de_menor), margin=dict(t=5, b=5, r=90))
+    rank.update_xaxes(visible=False)
+    rank.update_yaxes(tickfont_size=15)
+    st.plotly_chart(rank)
 
 # Divisas e ingresos
 a, b = st.columns(2)
