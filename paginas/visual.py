@@ -147,25 +147,27 @@ b.plotly_chart(barras)
 
 # Incremento del patrimonio por año
 st.subheader("Incremento del patrimonio por año")
-filas, previo = "", None
+subidas = cierre.diff()
+tope = subidas.abs().max()
+tope = tope if pd.notna(tope) and tope > 0 else 1
+filas = ""
 for fecha, valor in cierre.items():
-    subida, pct = "—", "—"
-    color = "inherit"
-    if previo is not None:
-        d = valor - previo
-        color = "#3CB98B" if d >= 0 else "#E5636B"
-        subida = ("+" if d >= 0 else "") + dinero(d)
-        pct = f"{d / previo:+.1%}" if previo > 0 else "—"
+    d = subidas[fecha]
     anio = f"{fecha.year} (hasta hoy)" if fecha.year == fin.year else str(fecha.year)
-    celdas = [(anio, "inherit"), (dinero(valor), "inherit"), (subida, color), (pct, color)]
-    filas = ('<tr style="border-top:1px solid #8884">' + "".join(
-        f'<td style="padding:10px;color:{col};text-align:{"left" if n == 0 else "right"}">{t}</td>'
-        for n, (t, col) in enumerate(celdas)) + "</tr>") + filas
-    previo = valor
-st.html('<table style="width:100%;border-collapse:collapse;font-size:1.05rem"><tr>'
-        '<th style="text-align:left;padding:10px">Año</th><th style="text-align:right;padding:10px">Cierre</th>'
-        '<th style="text-align:right;padding:10px">Incremento</th><th style="text-align:right;padding:10px">%</th>'
-        f'</tr>{filas}</table>')
+    if pd.isna(d):
+        texto, color, ancho = "Primer año", "#8884", 0
+    else:
+        color = "#3CB98B" if d >= 0 else "#E5636B"
+        previo = valor - d
+        texto = ("+" if d >= 0 else "") + dinero(d) + (f" ({d / previo:+.0%})" if previo > 0 else "")
+        ancho = abs(d) / tope * 100
+    filas = (f'<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px">'
+             f'<b>{anio}</b><span><b style="color:{color}">{texto}</b>'
+             f'<span style="opacity:.6;margin-left:14px">cierre {dinero(valor)}</span></span></div>'
+             f'<div style="background:#8882;border-radius:8px;height:22px;margin-top:4px">'
+             f'<div style="width:{ancho:.1f}%;min-width:{4 if ancho else 0}px;background:{color};'
+             f'height:22px;border-radius:8px"></div></div></div>') + filas
+st.html(filas)
 st.caption("Incluye aportaciones y, si la corrección de saltos está activa, saldos estimados.")
 
 # Ranking de componentes
