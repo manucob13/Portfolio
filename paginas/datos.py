@@ -110,14 +110,18 @@ def actualizar_ibkr(c, secciones):
         return
     total, fecha, divisa = st.session_state[clave]
     divisa = divisa or c["moneda"]
-    st.metric(f"Total en IBKR a {fecha.strftime('%d/%m/%Y')} ({divisa})", f"{total:,.2f}")
-    if c["valores"] and divisa == c["moneda"]:
-        anterior = c["valores"][max(c["valores"])]
-        st.caption(f"Valor actual guardado: {anterior:,.2f} {divisa}. Diferencia: {total - anterior:+,.2f}.")
+    antes, ibkr = st.columns(2)
+    misma = bool(c["valores"]) and divisa == c["moneda"]
+    if c["valores"]:
+        antes.metric(f"En la tarjeta ({c['moneda']})", f"{c['valores'][max(c['valores'])]:,.2f}")
+    ibkr.metric(f"IBKR a {fecha.strftime('%d/%m/%Y')} ({divisa})", f"{total:,.2f}")
+    if misma:
+        st.caption(f"Diferencia: {total - c['valores'][max(c['valores'])]:+,.2f} {divisa}")
     elif divisa != c["moneda"]:
         st.warning(f"La tarjeta está en {c['moneda']}. Al guardar pasará a {divisa}.")
     if st.button("Guardar este valor", type="primary") and pasar_a_importe(c, divisa):
         c["valores"][date.today().isoformat()] = round(total, 2)
+        c["origen"] = f"IBKR del {fecha.strftime('%d/%m')}"
         del st.session_state[clave]
         guardar(db)
 
@@ -155,6 +159,7 @@ def ficha(c):
                     st.error("Escribe una cifra.")
                 elif not manual or pasar_a_importe(c, divisa):
                     c["valores"][fecha.isoformat()] = n
+                    c["origen"] = "a mano"
                     guardar(db)
     with datos, st.form("datos"):
         campos = {x: st.text_input(x.capitalize(), c[x])
@@ -300,11 +305,16 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
                        f"{r} p{{display:flex;justify-content:space-between;align-items:center;gap:10px;"
                        f"width:100%;text-align:left}} {r} strong{{white-space:nowrap;font-size:1.1rem}}"
                        f"{r}::after{{content:'✏️';position:absolute;right:10px;font-size:.8rem}}")
-            css.append(f"{r}::before{{content:'{marca([c])}';position:absolute;left:12px;bottom:4px;"
-                       "font-size:.68rem;opacity:.6}")
+            pie = marca([c])
+            if c["clase"] == "saldo" and c["valores"]:
+                simbolo = SIMBOLOS.get(c["moneda"], c["moneda"] + " ")
+                ultimo = f"Último: {simbolo}{c['valores'][max(c['valores'])]:,.2f}"
+                pie = "  ·  ".join(x for x in [ultimo, c.get("origen"), pie] if x)
+            css.append(f"{r}::before{{content:'{pie}';position:absolute;left:12px;bottom:4px;"
+                       "font-size:.72rem;opacity:.75;white-space:nowrap}")
             valor = ahora.get(c["id"])
             nombre_c = c["nombre"]
-            if c["moneda"] != "AUD" and valor:
+            if c["moneda"] != "AUD" and valor and c["clase"] != "saldo":
                 nombre_c += original(c, valor)
             cifra = "Sin precio" if valor is None and c["valores"] else dinero(valor or 0)
             if st.button(f"{md(nombre_c)} **{md(cifra)}**", key=k, width="stretch"):
