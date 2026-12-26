@@ -1,14 +1,42 @@
 import copy, uuid
-from datetime import date
+from datetime import date, datetime
 from html import escape
+from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
+import requests
 import streamlit as st
 from utils import storage
 from utils.calculo import valorar, yahoo
 from utils.importar import importar
 
+SIDNEY = ZoneInfo("Australia/Sydney")
+
+def fecha_hora(texto):
+    f = datetime.fromisoformat(texto.replace("Z", "+00:00")).astimezone(SIDNEY)
+    return f.strftime("%d/%m/%Y a las %H:%M")
+
+@st.cache_data(show_spinner=False)
+def ultimo_commit(sha):
+    """Para datos guardados antes de anotar la fecha."""
+    try:
+        repo, h, rama = storage._cfg()
+        r = requests.get(f"{repo}/commits", headers=h, timeout=20,
+                         params={"path": storage.ARCHIVO, "sha": rama, "per_page": 1})
+        r.raise_for_status()
+        return r.json()[0]["commit"]["committer"]["date"]
+    except Exception:
+        return None
+
 def guardar(nuevo):
+    momento = datetime.now(SIDNEY).isoformat(timespec="minutes")
+    antes = st.session_state.db
+    if antes is not None:
+        viejos = {c["id"]: c for c in antes["componentes"]}
+        for c in nuevo["componentes"]:
+            if viejos.get(c["id"]) != c:
+                c["modificado"] = momento
+    nuevo["modificado"] = momento
     if storage.guardar(nuevo):
         st.rerun()
 
@@ -39,6 +67,13 @@ def vale(c):
 @st.dialog("Componente")
 def ficha(c):
     st.markdown(f"### {escape(c['nombre'])}")
+    notas = []
+    if c["valores"]:
+        notas.append("Último valor con fecha " + date.fromisoformat(max(c["valores"])).strftime("%d/%m/%Y"))
+    if c.get("modificado"):
+        notas.append("Modificado el " + fecha_hora(c["modificado"]))
+    if notas:
+        st.caption(". ".join(notas) + ".")
     valor, datos, borrar = st.tabs(["💰 Actualizar valor", "✏️ Editar", "🗑️ Borrar"])
     with valor, st.form("valor"):
         fecha = st.date_input("Fecha", date.today())
@@ -138,6 +173,9 @@ total = sum(vale(c) for c in comps)
 resumen = sorted([(f"{ic} {n}", col, sum(vale(c) for c in m)) for ic, n, col, _, m in columnas],
                  key=lambda x: -x[2])
 resumen = [x for x in resumen if x[2] > 0]
+cuando = db.get("modificado") or ultimo_commit(v)
+if cuando:
+    st.info(f"Última modificación: {fecha_hora(cuando)} (hora de Sídney)", icon="🕒")
 izq, der = st.columns([2, 3], vertical_alignment="center")
 rosco = go.Figure(go.Pie(labels=[x[0] for x in resumen], values=[x[2] for x in resumen], hole=0.74,
                          marker_colors=[x[1] for x in resumen], textinfo="none", sort=False))
