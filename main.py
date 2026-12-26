@@ -33,8 +33,6 @@ def pagina():
     db = st.session_state.db
     if db and any(c["valores"] for c in db["componentes"]):
         ejecutar("paginas/visual.py")
-        st.divider()
-        st.header("Tus cuentas y datos")
     ejecutar("paginas/datos.py")
 
 st.navigation([st.Page(pagina, title="Portfolio", icon="📊")], position="hidden").run()
