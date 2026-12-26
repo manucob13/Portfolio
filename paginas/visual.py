@@ -214,6 +214,8 @@ if len(previo):
             orientation="h", x=cambio.values, y=[comps[i]["nombre"] for i in cambio.index],
             marker_color=["#3CB98B" if x >= 0 else "#E5636B" for x in cambio],
             text=[("+" if x >= 0 else "") + dinero(x) for x in cambio], textposition="auto",
+            insidetextfont=dict(color="#FFFFFF", size=15), outsidetextfont=dict(size=14),
+            textangle=0, constraintext="none",
             hovertemplate="%{y}: %{text}<extra></extra>"))
         mov.update_layout(height=320, margin=dict(t=5, b=5))
         mov.update_xaxes(tickprefix="$", tickformat=",.0f")
