@@ -200,9 +200,11 @@ if vivos:
     queso.update_layout(height=360, showlegend=False, margin=dict(t=10, b=10))
     a.plotly_chart(queso)
 
-b.subheader("Qué ha subido y qué ha bajado")
-dias = {"30 días": 30, "3 meses": 91, "12 meses": 365}
-plazo = b.segmented_control("Plazo", list(dias), default="12 meses", label_visibility="collapsed") or "12 meses"
+dias = {"30 días": 30, "3 meses": 91, "6 meses": 182, "12 meses": 365}
+with b.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+    st.subheader("Qué ha subido y qué ha bajado", anchor=False, width="content")
+    plazo = st.segmented_control("Plazo", list(dias), default="12 meses", label_visibility="collapsed",
+                                 width="content") or "12 meses"
 previo = tabla[:fin - pd.Timedelta(days=dias[plazo])]
 if len(previo):
     cambio = (tabla.iloc[-1].fillna(0) - previo.iloc[-1].fillna(0))
