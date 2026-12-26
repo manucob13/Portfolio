@@ -37,9 +37,15 @@ for i, n in grupo.items():
     meta[n] = (icono(n, ic), color)
 colores = {n: m[1] for n, m in meta.items()}
 
-st.title("Portfolio familiar")
+fecha_mod = ""
 if db.get("modificado"):
-    st.caption("Última modificación: " + datetime.fromisoformat(db["modificado"]).strftime("%d/%m/%Y %H:%M"))
+    fecha_mod = "Última modificación: " + datetime.fromisoformat(db["modificado"]).strftime("%d/%m/%Y %H:%M")
+st.html('<div style="text-align:center;padding:26px 16px;border-radius:20px;color:#fff;'
+        'background:linear-gradient(120deg,#0B1F3A,#14507A 55%,#1F8A70)">'
+        '<div style="font-size:clamp(2rem,4.5vw,3.4rem);font-weight:800;letter-spacing:.02em;line-height:1.15">'
+        'Portfolio Global <span style="color:#F2C14E">KAyMA</span></div>'
+        '<div style="width:90px;height:4px;background:#F2C14E;border-radius:2px;margin:12px auto"></div>'
+        f'<div style="font-size:.9rem;opacity:.8">{fecha_mod}</div></div>')
 elegidos = st.pills("Grupos (sin elegir se muestran todos)", sorted(meta), selection_mode="multi",
                     format_func=lambda n: f"{meta[n][0]} {n}")
 ids = [i for i in tabla.columns if not elegidos or grupo[i] in elegidos]
