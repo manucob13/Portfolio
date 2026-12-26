@@ -131,7 +131,8 @@ def actualizar_yahoo(c):
     ticker = st.text_input("Ticker de la bolsa ASX", c["ticker"] or (sugerido and sugerido + ".AX")).strip().upper()
     if ticker and "." not in ticker:
         ticker += ".AX"
-    unidades = st.number_input("Número de unidades", min_value=0.0, value=c.get("unidades"), format="%.4f")
+    unidades = st.number_input("Número de unidades", min_value=0, step=1,
+                               value=round(c["unidades"]) if c.get("unidades") else None, format="%d")
     if st.button("📥 Bajar precio de Yahoo"):
         st.session_state.pop(clave, None)
         if not ticker.endswith(".AX") or not unidades:
@@ -189,7 +190,7 @@ def ficha(c):
                 n = st.number_input("Importe en la divisa elegida", value=None, format="%.2f",
                                     placeholder="Escribe el importe")
             else:
-                n = st.number_input("Unidades totales que tienes", value=None, format="%.4f")
+                n = st.number_input("Unidades totales que tienes", value=None, step=1, min_value=0, format="%d")
             if st.form_submit_button("Guardar valor", type="primary"):
                 if n is None:
                     st.error("Escribe una cifra.")
