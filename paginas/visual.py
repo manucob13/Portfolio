@@ -46,6 +46,8 @@ st.html('<div style="text-align:center;padding:10px 28px;border-radius:14px;colo
         'Portfolio Global <span style="color:#F2C14E">KAyMA</span></div>'
         '<div style="width:60px;height:3px;background:#F2C14E;border-radius:2px;margin:6px auto"></div>'
         f'<div style="font-size:.7rem;opacity:.75;text-align:right;margin-right:-16px;margin-bottom:-4px">{fecha_mod}</div></div>')
+st.html('<style>[class*="st-key-caja_"]{background:#8881;border-radius:18px;padding:18px;'
+        'box-shadow:0 2px 10px #0002}</style>')
 elegidos = st.pills("Grupos (sin elegir se muestran todos)", sorted(meta), selection_mode="multi",
                     format_func=lambda n: f"{meta[n][0]} {n}")
 ids = [i for i in tabla.columns if not elegidos or grupo[i] in elegidos]
@@ -93,39 +95,40 @@ st.html(f'<div style="border-radius:14px;padding:12px 18px;background:linear-gra
 st.caption("Los cambios incluyen aportaciones y saldos nuevos, no solo rentabilidad.")
 
 # Evolución
-st.subheader("Evolución del patrimonio")
-a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
-periodo = a.segmented_control("Periodo", ["1 año", "Año en curso", "3 años", "Todo", "Elegir años"],
-                              default="1 año") or "1 año"
-modo = b.segmented_control("Vista", ["Total", "Por grupo"], default="Total")
-log = c.toggle("Escala log", value=True)
-semanal = tabla.resample("W").last()
-semanal.index = semanal.index.where(semanal.index <= fin, fin)
-if periodo == "1 año":
-    semanal = semanal[semanal.index >= fin - pd.DateOffset(years=1)]
-elif periodo == "Año en curso":
-    semanal = semanal[semanal.index.year == fin.year]
-elif periodo == "3 años":
-    semanal = semanal[semanal.index >= fin - pd.DateOffset(years=3)]
-elif periodo == "Elegir años":
-    anios = sorted(set(total[total != 0].index.year)) or [fin.year]
-    if len(anios) > 1:
-        desde, hasta = st.select_slider("Años", anios, (anios[-2], anios[-1]))
-        semanal = semanal[(semanal.index.year >= desde) & (semanal.index.year <= hasta)]
-fig = go.Figure()
-if modo == "Por grupo":
-    por = semanal.T.groupby(pd.Series(grupo)[ids]).sum().T
-    for n in por.iloc[-1].sort_values(ascending=False).index:
-        fig.add_scatter(x=por.index, y=por[n].where(por[n] > 0) if log else por[n], name=f"{meta[n][0]} {n}",
-                        line=dict(color=colores[n], width=2), stackgroup=None if log else "uno")
-else:
-    serie_total = semanal.sum(axis=1)
-    fig.add_scatter(x=serie_total.index, y=serie_total.where(serie_total > 0), name="Total",
-                    line=dict(color="#4C9BE8", width=3), fill=None if log else "tozeroy")
-fig.update_layout(height=320, hovermode="x unified", margin=dict(t=10, b=10),
-                  legend=dict(orientation="h", y=1.1))
-fig.update_yaxes(type="log" if log else "linear", tickprefix="$", tickformat=",.0f", hoverformat=",.0f")
-st.plotly_chart(fig)
+with st.container(border=True, key="caja_1"):
+    st.subheader("Evolución del patrimonio")
+    a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
+    periodo = a.segmented_control("Periodo", ["1 año", "Año en curso", "3 años", "Todo", "Elegir años"],
+                                  default="1 año") or "1 año"
+    modo = b.segmented_control("Vista", ["Total", "Por grupo"], default="Total")
+    log = c.toggle("Escala log", value=True)
+    semanal = tabla.resample("W").last()
+    semanal.index = semanal.index.where(semanal.index <= fin, fin)
+    if periodo == "1 año":
+        semanal = semanal[semanal.index >= fin - pd.DateOffset(years=1)]
+    elif periodo == "Año en curso":
+        semanal = semanal[semanal.index.year == fin.year]
+    elif periodo == "3 años":
+        semanal = semanal[semanal.index >= fin - pd.DateOffset(years=3)]
+    elif periodo == "Elegir años":
+        anios = sorted(set(total[total != 0].index.year)) or [fin.year]
+        if len(anios) > 1:
+            desde, hasta = st.select_slider("Años", anios, (anios[-2], anios[-1]))
+            semanal = semanal[(semanal.index.year >= desde) & (semanal.index.year <= hasta)]
+    fig = go.Figure()
+    if modo == "Por grupo":
+        por = semanal.T.groupby(pd.Series(grupo)[ids]).sum().T
+        for n in por.iloc[-1].sort_values(ascending=False).index:
+            fig.add_scatter(x=por.index, y=por[n].where(por[n] > 0) if log else por[n], name=f"{meta[n][0]} {n}",
+                            line=dict(color=colores[n], width=2), stackgroup=None if log else "uno")
+    else:
+        serie_total = semanal.sum(axis=1)
+        fig.add_scatter(x=serie_total.index, y=serie_total.where(serie_total > 0), name="Total",
+                        line=dict(color="#4C9BE8", width=3), fill=None if log else "tozeroy")
+    fig.update_layout(height=320, hovermode="x unified", margin=dict(t=10, b=10),
+                      legend=dict(orientation="h", y=1.1))
+    fig.update_yaxes(type="log" if log else "linear", tickprefix="$", tickformat=",.0f", hoverformat=",.0f")
+    st.plotly_chart(fig)
 
 # Reparto y cierre de año
 valores = tabla.iloc[-1].fillna(0).clip(lower=0)
@@ -134,6 +137,7 @@ suma = {}
 for i in vivos:
     suma[grupo[i]] = suma.get(grupo[i], 0) + valores[i]
 a, b = st.columns(2)
+a, b = a.container(border=True, key="caja_2", height="stretch"), b.container(border=True, key="caja_3", height="stretch")
 a.subheader("Por grupo")
 if vivos:
     orden = sorted(suma, key=suma.get, reverse=True)
@@ -152,46 +156,49 @@ barras.update_yaxes(tickprefix="$", tickformat=",.0f")
 b.plotly_chart(barras)
 
 # Incremento del patrimonio por año
-st.subheader("Incremento del patrimonio por año")
-subidas = cierre.diff()
-tope = subidas.abs().max()
-tope = tope if pd.notna(tope) and tope > 0 else 1
-filas = ""
-for fecha, valor in cierre.items():
-    d = subidas[fecha]
-    anio = f"{fecha.year} (hasta hoy)" if fecha.year == fin.year else str(fecha.year)
-    if pd.isna(d):
-        texto, color, ancho = "Primer año", "#8884", 0
-    else:
-        color = "#3CB98B" if d >= 0 else "#E5636B"
-        previo = valor - d
-        texto = ("+" if d >= 0 else "") + dinero(d) + (f" ({d / previo:+.0%})" if previo > 0 else "")
-        ancho = abs(d) / tope * 100
-    filas = (f'<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:12px">'
-             f'<b>{anio}</b><span><b style="color:{color}">{texto}</b>'
-             f'<span style="opacity:.6;margin-left:14px">cierre {dinero(valor)}</span></span></div>'
-             f'<div style="background:#8882;border-radius:6px;height:12px;margin-top:2px">'
-             f'<div style="width:{ancho:.1f}%;min-width:{4 if ancho else 0}px;background:{color};'
-             f'height:12px;border-radius:6px"></div></div></div>') + filas
-st.html(filas)
-st.caption("Incluye aportaciones y, si la corrección de saltos está activa, saldos estimados.")
+with st.container(border=True, key="caja_4"):
+    st.subheader("Incremento del patrimonio por año")
+    subidas = cierre.diff()
+    tope = subidas.abs().max()
+    tope = tope if pd.notna(tope) and tope > 0 else 1
+    filas = ""
+    for fecha, valor in cierre.items():
+        d = subidas[fecha]
+        anio = f"{fecha.year} (hasta hoy)" if fecha.year == fin.year else str(fecha.year)
+        if pd.isna(d):
+            texto, color, ancho = "Primer año", "#8884", 0
+        else:
+            color = "#3CB98B" if d >= 0 else "#E5636B"
+            previo = valor - d
+            texto = ("+" if d >= 0 else "") + dinero(d) + (f" ({d / previo:+.0%})" if previo > 0 else "")
+            ancho = abs(d) / tope * 100
+        filas = (f'<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:12px">'
+                 f'<b>{anio}</b><span><b style="color:{color}">{texto}</b>'
+                 f'<span style="opacity:.6;margin-left:14px">cierre {dinero(valor)}</span></span></div>'
+                 f'<div style="background:#8882;border-radius:6px;height:12px;margin-top:2px">'
+                 f'<div style="width:{ancho:.1f}%;min-width:{4 if ancho else 0}px;background:{color};'
+                 f'height:12px;border-radius:6px"></div></div></div>') + filas
+    st.html(filas)
+    st.caption("Incluye aportaciones y, si la corrección de saltos está activa, saldos estimados.")
 
 # Ranking de componentes
 if vivos:
-    st.subheader("Cada componente")
-    de_menor = sorted(vivos, key=lambda i: valores[i])
-    rank = go.Figure(go.Bar(
-        orientation="h", x=[valores[i] for i in de_menor],
-        y=[f"{icono(comps[i]['nombre'], meta[grupo[i]][0])} {comps[i]['nombre']}" for i in de_menor],
-        marker_color=[colores[grupo[i]] for i in de_menor], text=[dinero(valores[i]) for i in de_menor],
-        textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{text}<extra></extra>"))
-    rank.update_layout(height=40 + 30 * len(de_menor), margin=dict(t=5, b=5, r=90))
-    rank.update_xaxes(visible=False)
-    rank.update_yaxes(tickfont_size=15)
-    st.plotly_chart(rank)
+    with st.container(border=True, key="caja_5"):
+        st.subheader("Cada componente")
+        de_menor = sorted(vivos, key=lambda i: valores[i])
+        rank = go.Figure(go.Bar(
+            orientation="h", x=[valores[i] for i in de_menor],
+            y=[f"{icono(comps[i]['nombre'], meta[grupo[i]][0])} {comps[i]['nombre']}" for i in de_menor],
+            marker_color=[colores[grupo[i]] for i in de_menor], text=[dinero(valores[i]) for i in de_menor],
+            textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{text}<extra></extra>"))
+        rank.update_layout(height=40 + 30 * len(de_menor), margin=dict(t=5, b=5, r=90))
+        rank.update_xaxes(visible=False)
+        rank.update_yaxes(tickfont_size=15)
+        st.plotly_chart(rank)
 
 # Divisas y movimientos
 a, b = st.columns([2, 3])
+a, b = a.container(border=True, key="caja_6", height="stretch"), b.container(border=True, key="caja_7", height="stretch")
 if vivos:
     divisa = valores[vivos].groupby([comps[i]["moneda"] for i in vivos]).sum()
     a.subheader("Exposición por divisa")
