@@ -296,85 +296,67 @@ def original(c, aud):
     return "" if fx.empty else f" ({dinero(aud / fx.iloc[-1], c['moneda'])})"
 
 total = sum(vale(c) for c in comps)
-a, b, d = st.columns([1, 1, 2])
-if a.button("➕ Componente", width="stretch"):
-    nuevo_componente()
-if b.button("🗂️ Nuevo grupo", width="stretch"):
-    ficha_grupo()
-todo = d.toggle("Mostrar también lo que no tiene saldo")
+with st.container(border=True, key="caja_datos"):
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.subheader("Tus cuentas y datos", anchor=False, width="content")
+        with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", width="content"):
+            todo = st.toggle("Mostrar también lo que no tiene saldo")
+            if st.button("➕ Componente"):
+                nuevo_componente()
+            if st.button("🗂️ Nuevo grupo"):
+                ficha_grupo()
 
-visibles = []
-for col in columnas:
-    lista = sorted([c for c in col[4] if todo or (c["activo"] and abs(ahora.get(c["id"], 0)) > 0.5)],
-                   key=lambda c: -vale(c))
-    if lista or col[3]:
-        visibles.append((*col[:4], lista, sum(vale(c) for c in col[4])))
-visibles.sort(key=lambda x: -x[5])
+    visibles = []
+    for col in columnas:
+        lista = sorted([c for c in col[4] if todo or (c["activo"] and abs(ahora.get(c["id"], 0)) > 0.5)],
+                       key=lambda c: -vale(c))
+        if lista or col[3]:
+            visibles.append((*col[:4], lista, sum(vale(c) for c in col[4])))
+    visibles.sort(key=lambda x: -x[5])
 
-css = []
-tres = st.columns(3)
-altura = [0, 0, 0]
-for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
-    j = altura.index(min(altura))  # cada grupo va a la columna más corta
-    altura[j] += 2 + len(lista)
-    with tres[j], st.container(border=True, key=f"group_{i}"):
-        with st.container(key=f"head_{i}"):
-            st.markdown(
-                f'<div style="background:{color};color:#111;border-radius:10px;padding:10px 48px 10px 14px">'
-                f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
-                f'<div style="font-size:1.6rem;font-weight:800">{dinero(suma).replace("$", "&#36;")} '
-                f'<span style="font-size:.85rem;font-weight:500">{suma / total if total else 0:.0%}</span>'
-                f'</div><div style="font-size:.72rem;opacity:.75">{marca(lista)}</div></div>', unsafe_allow_html=True)
-            if st.button("✏️", key=f"g_{i}", type="tertiary"):
-                if g:
-                    ficha_grupo(g)
-                else:
-                    ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
-                                icono, color)
-        css.append(f".st-key-head_{i}{{position:relative}} .st-key-head_{i} .st-key-g_{i}"
-                   "{position:absolute;top:14px;right:10px;width:auto!important;z-index:2}"
-                   f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:34px;height:34px;padding:0}}")
-        for c in lista:
-            k = f"card_{c['id']}"
-            r = f".st-key-{k} button"
-            css.append(f"{r}{{position:relative;border:0;border-left:4px solid {color};background:{color}1a;"
-                       f"border-radius:8px;padding:8px 36px 22px 12px}} {r} div,{r} span{{width:100%}}"
-                       f"{r} p{{display:flex;justify-content:space-between;align-items:center;gap:10px;"
-                       f"width:100%;text-align:left}} {r} strong{{white-space:nowrap;font-size:1.1rem}}"
-                       f"{r}::after{{content:'✏️';position:absolute;right:10px;font-size:.8rem}}")
-            pie = marca([c])
-            if c["clase"] == "saldo" and c["valores"]:
-                simbolo = SIMBOLOS.get(c["moneda"], c["moneda"] + " ")
-                ultimo = f"Último: {simbolo}{c['valores'][max(c['valores'])]:,.2f}"
-                pie = "  ·  ".join(x for x in [ultimo, c.get("origen"), pie] if x)
-            css.append(f"{r}::before{{content:'{pie}';position:absolute;left:12px;bottom:4px;"
-                       "font-size:.72rem;opacity:.75;white-space:nowrap}")
-            valor = ahora.get(c["id"])
-            nombre_c = c["nombre"]
-            if c["moneda"] != "AUD" and valor and c["clase"] != "saldo":
-                nombre_c += original(c, valor)
-            cifra = "Sin precio" if valor is None and c["valores"] else dinero(valor or 0)
-            if st.button(f"{md(nombre_c)} **{md(cifra)}**", key=k, width="stretch"):
-                ficha(c)
-st.markdown(f"<style>{''.join(css)}</style>", unsafe_allow_html=True)
-
-with st.expander("Historial"):
-    if comps:
-        i = st.selectbox("Componente", range(len(comps)), format_func=lambda i: comps[i]["nombre"])
-        c = comps[i]
-
-        def editor(campo, titulo):
-            df = pd.DataFrame({"fecha": pd.to_datetime(list(c[campo])).date, titulo: list(c[campo].values())})
-            df = st.data_editor(df.sort_values("fecha", ascending=False), num_rows="dynamic", hide_index=True,
-                                key=f"{campo}{c['id']}{v}", column_config={
-                                    "fecha": st.column_config.DateColumn(required=True),
-                                    titulo: st.column_config.NumberColumn(required=True, format="%.4f")})
-            return {f.isoformat(): float(x) for f, x in df.dropna().itertuples(index=False)}
-
-        valores = editor("valores", "saldo" if c["clase"] == "saldo" else "unidades")
-        precios = c["precios"]
-        if c["clase"] == "valor" and st.checkbox("Ver precios manuales"):
-            precios = editor("precios", "precio")
-        if st.button("Guardar historial"):
-            c["valores"], c["precios"] = valores, precios
-            guardar(db)
+    css = []
+    tres = st.columns(3)
+    altura = [0, 0, 0]
+    for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
+        j = altura.index(min(altura))  # cada grupo va a la columna más corta
+        altura[j] += 2 + len(lista)
+        with tres[j], st.container(border=True, key=f"group_{i}"):
+            with st.container(key=f"head_{i}"):
+                st.markdown(
+                    f'<div style="background:{color};color:#111;border-radius:10px;padding:10px 48px 10px 14px">'
+                    f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
+                    f'<div style="font-size:1.6rem;font-weight:800">{dinero(suma).replace("$", "&#36;")} '
+                    f'<span style="font-size:.85rem;font-weight:500">{suma / total if total else 0:.0%}</span>'
+                    f'</div><div style="font-size:.72rem;opacity:.75">{marca(lista)}</div></div>', unsafe_allow_html=True)
+                if st.button("✏️", key=f"g_{i}", type="tertiary"):
+                    if g:
+                        ficha_grupo(g)
+                    else:
+                        ficha_grupo(None, nombre, [c["id"] for c in comps if not c["grupo"] and c["tipo"] == nombre],
+                                    icono, color)
+            css.append(f".st-key-head_{i}{{position:relative}} .st-key-head_{i} .st-key-g_{i}"
+                       "{position:absolute;top:14px;right:10px;width:auto!important;z-index:2}"
+                       f".st-key-g_{i} button{{background:#ffffffcc;border-radius:50%;width:34px;height:34px;padding:0}}")
+            for c in lista:
+                k = f"card_{c['id']}"
+                r = f".st-key-{k} button"
+                css.append(f"{r}{{position:relative;border:0;border-left:4px solid {color};background:{color}1a;"
+                           f"border-radius:8px;padding:8px 36px 22px 12px}} {r} div,{r} span{{width:100%}}"
+                           f"{r} p{{display:flex;justify-content:space-between;align-items:center;gap:10px;"
+                           f"width:100%;text-align:left}} {r} strong{{white-space:nowrap;font-size:1.1rem}}"
+                           f"{r}::after{{content:'✏️';position:absolute;right:10px;font-size:.8rem}}")
+                pie = marca([c])
+                if c["clase"] == "saldo" and c["valores"]:
+                    simbolo = SIMBOLOS.get(c["moneda"], c["moneda"] + " ")
+                    ultimo = f"Último: {simbolo}{c['valores'][max(c['valores'])]:,.2f}"
+                    pie = "  ·  ".join(x for x in [ultimo, c.get("origen"), pie] if x)
+                css.append(f"{r}::before{{content:'{pie}';position:absolute;left:12px;bottom:4px;"
+                           "font-size:.72rem;opacity:.75;white-space:nowrap}")
+                valor = ahora.get(c["id"])
+                nombre_c = c["nombre"]
+                if c["moneda"] != "AUD" and valor and c["clase"] != "saldo":
+                    nombre_c += original(c, valor)
+                cifra = "Sin precio" if valor is None and c["valores"] else dinero(valor or 0)
+                if st.button(f"{md(nombre_c)} **{md(cifra)}**", key=k, width="stretch"):
+                    ficha(c)
+    st.markdown(f"<style>{''.join(css)}</style>", unsafe_allow_html=True)
