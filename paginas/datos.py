@@ -358,7 +358,7 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
                 ficha(c)
 st.markdown(f"<style>{''.join(css)}</style>", unsafe_allow_html=True)
 
-with st.expander("Historial y dividendos"):
+with st.expander("Historial"):
     if comps:
         i = st.selectbox("Componente", range(len(comps)), format_func=lambda i: comps[i]["nombre"])
         c = comps[i]
@@ -378,10 +378,3 @@ with st.expander("Historial y dividendos"):
         if st.button("Guardar historial"):
             c["valores"], c["precios"] = valores, precios
             guardar(db)
-        with st.form("flujo", clear_on_submit=True):
-            fecha = st.date_input("Fecha del ingreso", date.today())
-            clase = st.selectbox("Tipo", ["DIVIDENDS", "INTEREST"])
-            importe = st.number_input(f"Importe ({c['moneda']})", min_value=0.0)
-            if st.form_submit_button("Registrar dividendo o interés") and importe:
-                db["flujos"].append({"id": c["id"], "fecha": fecha.isoformat(), "tipo": clase, "importe": importe})
-                guardar(db)
