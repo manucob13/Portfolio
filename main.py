@@ -2,7 +2,7 @@ import streamlit as st
 from utils.auth import check_password
 from utils import storage
 
-st.set_page_config(page_title="Portfolio familiar", page_icon="💼", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Portfolio Global KAyMA", page_icon="💼", layout="wide", initial_sidebar_state="expanded")
 if not check_password():
     st.stop()
 
