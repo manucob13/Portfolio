@@ -92,7 +92,7 @@ a, b, c = st.columns([3, 2, 1], vertical_alignment="bottom")
 periodo = a.segmented_control("Periodo", ["1 año", "Año en curso", "3 años", "Todo", "Elegir años"],
                               default="1 año") or "1 año"
 modo = b.segmented_control("Vista", ["Total", "Por grupo"], default="Total")
-log = c.toggle("Escala log")
+log = c.toggle("Escala log", value=True)
 semanal = tabla.resample("W").last()
 semanal.index = semanal.index.where(semanal.index <= fin, fin)
 if periodo == "1 año":
@@ -144,6 +144,29 @@ barras = go.Figure(go.Bar(x=cierre.index.year.astype(str), y=cierre.values, mark
 barras.update_layout(height=440, margin=dict(t=25, b=5))
 barras.update_yaxes(tickprefix="$", tickformat=",.0f")
 b.plotly_chart(barras)
+
+# Incremento del patrimonio por año
+st.subheader("Incremento del patrimonio por año")
+filas, previo = "", None
+for fecha, valor in cierre.items():
+    subida, pct = "—", "—"
+    color = "inherit"
+    if previo is not None:
+        d = valor - previo
+        color = "#3CB98B" if d >= 0 else "#E5636B"
+        subida = ("+" if d >= 0 else "") + dinero(d)
+        pct = f"{d / previo:+.1%}" if previo > 0 else "—"
+    anio = f"{fecha.year} (hasta hoy)" if fecha.year == fin.year else str(fecha.year)
+    celdas = [(anio, "inherit"), (dinero(valor), "inherit"), (subida, color), (pct, color)]
+    filas = ('<tr style="border-top:1px solid #8884">' + "".join(
+        f'<td style="padding:10px;color:{col};text-align:{"left" if n == 0 else "right"}">{t}</td>'
+        for n, (t, col) in enumerate(celdas)) + "</tr>") + filas
+    previo = valor
+st.html('<table style="width:100%;border-collapse:collapse;font-size:1.05rem"><tr>'
+        '<th style="text-align:left;padding:10px">Año</th><th style="text-align:right;padding:10px">Cierre</th>'
+        '<th style="text-align:right;padding:10px">Incremento</th><th style="text-align:right;padding:10px">%</th>'
+        f'</tr>{filas}</table>')
+st.caption("Incluye aportaciones y, si la corrección de saltos está activa, saldos estimados.")
 
 # Ranking de componentes
 if vivos:
