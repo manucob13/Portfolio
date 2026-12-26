@@ -34,7 +34,8 @@ def guardar(nuevo):
     if antes is not None:
         viejos = {c["id"]: c for c in antes["componentes"]}
         for c in nuevo["componentes"]:
-            if viejos.get(c["id"]) != c:
+            viejo = viejos.get(c["id"])
+            if viejo is None or {**viejo, "grupo": 0, "modificado": 0} != {**c, "grupo": 0, "modificado": 0}:
                 c["modificado"] = momento
     nuevo["modificado"] = momento
     if storage.guardar(nuevo):
@@ -205,6 +206,15 @@ SIMBOLOS = {"AUD": "$", "USD": "US$", "EUR": "€", "GBP": "£"}
 def dinero(x, moneda="AUD"):
     return ("-" if x < -0.5 else "") + SIMBOLOS.get(moneda, moneda + " ") + f"{abs(x):,.0f}"
 
+def marca(cs):
+    """Fecha de la última modificación; si no consta, la del último dato."""
+    cambios = [c["modificado"][:10] for c in cs if c.get("modificado")]
+    datos = [max(c["valores"]) for c in cs if c["valores"]]
+    if not cambios and not datos:
+        return ""
+    texto = "Modificado " if cambios else "Dato del "
+    return texto + date.fromisoformat(max(cambios or datos)).strftime("%d/%m/%Y")
+
 def md(texto):  # evita que Markdown interprete símbolos como $
     return "".join("\\" + x if x in "*_[]$~`:" else x for x in texto)
 
@@ -264,7 +274,7 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
                 f'<div style="font-weight:600">{escape(icono)} {escape(nombre)}</div>'
                 f'<div style="font-size:1.6rem;font-weight:800">{dinero(suma).replace("$", "&#36;")} '
                 f'<span style="font-size:.85rem;font-weight:500">{suma / total if total else 0:.0%}</span>'
-                f'</div></div>', unsafe_allow_html=True)
+                f'</div><div style="font-size:.72rem;opacity:.75">{marca(lista)}</div></div>', unsafe_allow_html=True)
             if st.button("✏️", key=f"g_{i}", type="tertiary"):
                 if g:
                     ficha_grupo(g)
@@ -278,10 +288,12 @@ for i, (icono, nombre, color, g, lista, suma) in enumerate(visibles):
             k = f"card_{c['id']}"
             r = f".st-key-{k} button"
             css.append(f"{r}{{position:relative;border:0;border-left:4px solid {color};background:{color}1a;"
-                       f"border-radius:8px;padding:8px 36px 8px 12px}} {r} div,{r} span{{width:100%}}"
+                       f"border-radius:8px;padding:8px 36px 22px 12px}} {r} div,{r} span{{width:100%}}"
                        f"{r} p{{display:flex;justify-content:space-between;align-items:center;gap:10px;"
                        f"width:100%;text-align:left}} {r} strong{{white-space:nowrap;font-size:1.1rem}}"
                        f"{r}::after{{content:'✏️';position:absolute;right:10px;font-size:.8rem}}")
+            css.append(f"{r}::before{{content:'{marca([c])}';position:absolute;left:12px;bottom:4px;"
+                       "font-size:.68rem;opacity:.6}")
             valor = ahora.get(c["id"])
             nombre_c = c["nombre"]
             if c["moneda"] != "AUD" and valor:
