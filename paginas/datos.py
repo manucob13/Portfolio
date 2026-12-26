@@ -8,6 +8,7 @@ import requests
 import streamlit as st
 from utils import storage
 from utils.calculo import valorar, yahoo, serie, diario
+from utils.ibkr import cuenta_de, total_ibkr
 from utils.importar import importar
 
 SIDNEY = ZoneInfo("Australia/Sydney")
@@ -96,6 +97,30 @@ def pasar_a_importe(c, divisa):
     c.update(clase="saldo", moneda=divisa, ticker="", precios={})
     return True
 
+def actualizar_ibkr(c, secciones):
+    clave = f"flex_{c['id']}"
+    if st.button("🔄 Traer total de IBKR"):
+        try:
+            with st.spinner("Pidiendo el informe a IBKR..."):
+                st.session_state[clave] = total_ibkr(secciones)
+        except RuntimeError as e:
+            st.session_state.pop(clave, None)
+            st.error(str(e))
+    if clave not in st.session_state:
+        return
+    total, fecha, divisa = st.session_state[clave]
+    divisa = divisa or c["moneda"]
+    st.metric(f"Total en IBKR a {fecha.strftime('%d/%m/%Y')} ({divisa})", f"{total:,.2f}")
+    if c["valores"] and divisa == c["moneda"]:
+        anterior = c["valores"][max(c["valores"])]
+        st.caption(f"Valor actual guardado: {anterior:,.2f} {divisa}. Diferencia: {total - anterior:+,.2f}.")
+    elif divisa != c["moneda"]:
+        st.warning(f"La tarjeta está en {c['moneda']}. Al guardar pasará a {divisa}.")
+    if st.button("Guardar este valor", type="primary") and pasar_a_importe(c, divisa):
+        c["valores"][date.today().isoformat()] = round(total, 2)
+        del st.session_state[clave]
+        guardar(db)
+
 @st.dialog("Componente")
 def ficha(c):
     st.markdown(f"### {escape(c['nombre'])}")
@@ -108,6 +133,10 @@ def ficha(c):
         st.caption(". ".join(notas) + ".")
     valor, datos, borrar = st.tabs(["💰 Actualizar valor", "✏️ Editar", "🗑️ Borrar"])
     with valor:
+        secciones = cuenta_de(c["nombre"])
+        if secciones and c["clase"] == "saldo":
+            actualizar_ibkr(c, secciones)
+            st.markdown("**O escríbelo a mano**")
         manual = c["clase"] == "saldo" or st.radio(
             "Cómo lo actualizas", ["Unidades", "Importe a mano"], horizontal=True) == "Importe a mano"
         if manual and c["clase"] == "valor":
