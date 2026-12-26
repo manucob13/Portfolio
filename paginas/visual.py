@@ -40,12 +40,12 @@ colores = {n: m[1] for n, m in meta.items()}
 fecha_mod = ""
 if db.get("modificado"):
     fecha_mod = "Última modificación: " + datetime.fromisoformat(db["modificado"]).strftime("%d/%m/%Y %H:%M")
-st.html('<div style="text-align:center;padding:26px 16px;border-radius:20px;color:#fff;'
+st.html('<div style="text-align:center;padding:10px 28px;width:fit-content;max-width:100%;margin:0 auto;border-radius:14px;color:#fff;'
         'background:linear-gradient(120deg,#0B1F3A,#14507A 55%,#1F8A70)">'
-        '<div style="font-size:clamp(2rem,4.5vw,3.4rem);font-weight:800;letter-spacing:.02em;line-height:1.15">'
+        '<div style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:800;letter-spacing:.02em;line-height:1.15">'
         'Portfolio Global <span style="color:#F2C14E">KAyMA</span></div>'
-        '<div style="width:90px;height:4px;background:#F2C14E;border-radius:2px;margin:12px auto"></div>'
-        f'<div style="font-size:.9rem;opacity:.8">{fecha_mod}</div></div>')
+        '<div style="width:60px;height:3px;background:#F2C14E;border-radius:2px;margin:6px auto"></div>'
+        f'<div style="font-size:.7rem;opacity:.75;text-align:right;margin-right:-16px;margin-bottom:-4px">{fecha_mod}</div></div>')
 elegidos = st.pills("Grupos (sin elegir se muestran todos)", sorted(meta), selection_mode="multi",
                     format_func=lambda n: f"{meta[n][0]} {n}")
 ids = [i for i in tabla.columns if not elegidos or grupo[i] in elegidos]
