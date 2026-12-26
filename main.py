@@ -13,7 +13,16 @@ if "db" not in st.session_state or st.sidebar.button("Recargar datos"):
         st.error(f"No se pudieron leer tus datos: {e}")
         st.stop()
 
-st.navigation([
-    st.Page("paginas/visual.py", title="Portfolio", icon="📊", default=True),
-    st.Page("paginas/datos.py", title="Datos", icon="✏️"),
-]).run()
+def pagina():
+    def ejecutar(ruta):  # el diccionario sigue vivo para las ventanas emergentes
+        with open(ruta, encoding="utf-8") as f:
+            exec(compile(f.read(), ruta, "exec"), {"__name__": ruta})
+
+    db = st.session_state.db
+    if db and any(c["valores"] for c in db["componentes"]):
+        ejecutar("paginas/visual.py")
+        st.divider()
+        st.header("Tus cuentas y datos")
+    ejecutar("paginas/datos.py")
+
+st.navigation([st.Page(pagina, title="Portfolio", icon="📊")], position="hidden").run()
