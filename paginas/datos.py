@@ -328,7 +328,7 @@ with st.container(border=True, key="caja_datos"):
                     f'<span style="font-weight:600">{escape(icono)} {escape(nombre)}</span>'
                     f'<span style="font-size:1.4rem;font-weight:800;white-space:nowrap">{dinero(suma).replace("$", "&#36;")} '
                     f'<span style="font-size:.8rem;font-weight:500">{suma / total if total else 0:.0%}</span></span>'
-                    f'<span style="font-size:.72rem;opacity:.75;text-align:right">{marca(lista)}</span>'
+                    f'<span style="font-size:.72rem;opacity:.75;text-align:right">{marca(lista)[-10:]}</span>'
                     f'</div></div>', unsafe_allow_html=True)
                 if st.button("✏️", key=f"g_{i}", type="tertiary"):
                     if g:
