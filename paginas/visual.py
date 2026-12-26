@@ -184,26 +184,9 @@ if vivos:
     rank.update_yaxes(tickfont_size=15)
     st.plotly_chart(rank)
 
-# Divisas e ingresos
-a, b = st.columns(2)
+# Divisas
 if vivos:
     divisa = valores[vivos].groupby([comps[i]["moneda"] for i in vivos]).sum()
     queso = px.pie(names=divisa.index, values=divisa.values, hole=0.6, title="Exposición por divisa")
     queso.update_traces(textinfo="label+percent", hovertemplate="%{label}: $%{value:,.0f}<extra></extra>")
-    a.plotly_chart(queso)
-filas = []
-for f in db["flujos"]:
-    if f["id"] in ids:
-        moneda, dia = comps[f["id"]]["moneda"], pd.Timestamp(f["fecha"])
-        cambio = 1.0
-        if moneda != "AUD":
-            tasas = yahoo(f"{moneda}AUD=X", tabla.index[0])
-            cambio = diario(tasas, pd.DatetimeIndex([dia])).iloc[0] if len(tasas) else None
-        if cambio and pd.notna(cambio):
-            filas.append({"año": str(dia.year), "AUD": f["importe"] * cambio,
-                          "tipo": "Dividendos" if f["tipo"] == "DIVIDENDS" else "Intereses"})
-if filas:
-    ing = pd.DataFrame(filas).groupby(["año", "tipo"], as_index=False)["AUD"].sum()
-    barras = px.bar(ing, x="año", y="AUD", color="tipo", title="Dividendos e intereses (AUD)")
-    barras.update_yaxes(tickprefix="$", tickformat=",.0f")
-    b.plotly_chart(barras)
+    st.plotly_chart(queso)
