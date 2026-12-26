@@ -40,7 +40,7 @@ colores = {n: m[1] for n, m in meta.items()}
 fecha_mod = ""
 if db.get("modificado"):
     fecha_mod = "Última modificación: " + datetime.fromisoformat(db["modificado"]).strftime("%d/%m/%Y %H:%M")
-st.html('<div style="text-align:center;padding:10px 28px;width:fit-content;max-width:100%;margin:0 auto;border-radius:14px;color:#fff;'
+st.html('<div style="text-align:center;padding:10px 28px;border-radius:14px;color:#fff;'
         'background:linear-gradient(120deg,#0B1F3A,#14507A 55%,#1F8A70)">'
         '<div style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:800;letter-spacing:.02em;line-height:1.15">'
         'Portfolio Global <span style="color:#F2C14E">KAyMA</span></div>'
