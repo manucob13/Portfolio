@@ -184,9 +184,32 @@ if vivos:
     rank.update_yaxes(tickfont_size=15)
     st.plotly_chart(rank)
 
-# Divisas
+# Divisas y movimientos
+a, b = st.columns([2, 3])
 if vivos:
     divisa = valores[vivos].groupby([comps[i]["moneda"] for i in vivos]).sum()
-    queso = px.pie(names=divisa.index, values=divisa.values, hole=0.6, title="Exposición por divisa")
+    a.subheader("Exposición por divisa")
+    queso = px.pie(names=divisa.index, values=divisa.values, hole=0.6)
     queso.update_traces(textinfo="label+percent", hovertemplate="%{label}: $%{value:,.0f}<extra></extra>")
-    st.plotly_chart(queso)
+    queso.update_layout(height=360, showlegend=False, margin=dict(t=10, b=10))
+    a.plotly_chart(queso)
+
+b.subheader("Qué ha subido y qué ha bajado")
+dias = {"30 días": 30, "3 meses": 91, "12 meses": 365}
+plazo = b.segmented_control("Plazo", list(dias), default="12 meses", label_visibility="collapsed") or "12 meses"
+previo = tabla[:fin - pd.Timedelta(days=dias[plazo])]
+if len(previo):
+    cambio = (tabla.iloc[-1].fillna(0) - previo.iloc[-1].fillna(0))
+    cambio = cambio[cambio.abs() >= 1].sort_values()
+    if cambio.empty:
+        b.info("Sin cambios en este plazo.")
+    else:
+        mov = go.Figure(go.Bar(
+            orientation="h", x=cambio.values, y=[comps[i]["nombre"] for i in cambio.index],
+            marker_color=["#3CB98B" if x >= 0 else "#E5636B" for x in cambio],
+            text=[("+" if x >= 0 else "") + dinero(x) for x in cambio], textposition="auto",
+            hovertemplate="%{y}: %{text}<extra></extra>"))
+        mov.update_layout(height=320, margin=dict(t=5, b=5))
+        mov.update_xaxes(tickprefix="$", tickformat=",.0f")
+        b.plotly_chart(mov)
+    b.caption("En AUD. Incluye aportaciones, traspasos y tipo de cambio.")
