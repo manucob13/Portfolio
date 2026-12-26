@@ -87,10 +87,10 @@ def en(fecha):
     return previo.iloc[-1] if len(previo) else 0
 
 fin = total.index[-1]
-st.html(f'<div style="border-radius:14px;padding:12px 18px;background:linear-gradient(120deg,#4C9BE833,#3CB98B33)">'
-        f'<div>Patrimonio total (AUD)</div>'
+st.html(f'<div style="border-radius:14px;padding:8px 18px;background:linear-gradient(120deg,#4C9BE833,#3CB98B33)">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">'
-        f'<div style="font-size:2.2rem;font-weight:800">{dinero(hoy)}</div>'
+        f'<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span>Patrimonio total AUD</span>'
+        f'<span style="font-size:1.8rem;font-weight:800">{dinero(hoy)}</span></div>'
         f'<div style="display:flex;gap:10px;flex-wrap:wrap">{chip("30 días", en(fin - pd.Timedelta(days=30)))}'
         f'{chip("Este año", en(pd.Timestamp(fin.year - 1, 12, 31)))}'
         f'{chip("12 meses", en(fin - pd.DateOffset(years=1)))}</div></div></div>')
